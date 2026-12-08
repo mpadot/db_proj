@@ -28,30 +28,15 @@ close(): Closes the file and releases any system resources associated with it. I
 Example
 */
 
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 
 public class RandomAccessFileExample {
     public static void main(String[] args) {
-        try (RandomAccessFile file = new RandomAccessFile("data.txt", "rw")) {
-            // Write data
-            file.writeInt(100);
-            file.writeDouble(3.14);
-            file.writeUTF("Hello");
-
-            // Move to the beginning of the file
-            file.seek(0);
-
-            // Read data
-            int intValue = file.readInt();
-            double doubleValue = file.readDouble();
-            String stringValue = file.readUTF();
-
-            System.out.println("Integer: " + intValue);
-            System.out.println("Double: " + doubleValue);
-            System.out.println("String: " + stringValue);
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
+        System.out.println("hello");
+        
+        
+        
     }
 }

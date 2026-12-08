@@ -168,3 +168,25 @@ java -cp out Main
 - [ ] Is either of us taking the graduate-credit aggregates?
 - [ ] Assumed integer size (16 or 32-bit)? The spec allows either.
 - [ ] Output format when `INPUT ... OUTPUT file` is used: does the file also echo the commands?
+
+
+
+## My plan on milestone 1 
+The catalog class role is to keep track of the current database that the user is working on and keep 
+a list of all the database that belongs to the catalog and allow the user to make new ones 
+I made I made the look up for a database work with a hash map.
+
+So far the general  idea is Catalog------> Database1 ------>Database[n]-------> Table[1] to Table[n]
+
+
+
+
+
+
+
+
+
+
+
+
+
