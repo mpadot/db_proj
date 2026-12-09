@@ -34,7 +34,7 @@ import java.io.RandomAccessFile;
 
 public class RandomAccessFileExample {
     public static void main(String[] args) {
-        System.out.println("hello");
+        
         
         
         
