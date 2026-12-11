@@ -2,6 +2,7 @@ package catalog;
 
 import java.util.List;
 
+//Backend-side AND — true only if every child condition passes
 public class And implements Condition {
 	private final List<Condition> children;
 

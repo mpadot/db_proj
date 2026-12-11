@@ -15,6 +15,8 @@ import java.util.Map;
 import dataBaseEngine.Database;
 import dataBaseEngine.TableFile;
 
+//Keeps track of every database and which one we're currently using.
+//Also writes a little catalog.meta file so stuff survives EXIT / restart.
 public class Catalog {
 
     private final Map<String, Database> catalogOfDBs;
@@ -42,6 +44,7 @@ public class Catalog {
         return findDbKey(name) != null;
     }
 
+    //Makes a new DB folder under data/<name>
     public void createDatabase(String name) {
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Database name is required");
@@ -54,6 +57,7 @@ public class Catalog {
         catalogOfDBs.put(name.toLowerCase(Locale.ROOT), database);
     }
 
+    //Switches the "current" database (USE ...)
     public Database use(String name) {
         String key = findDbKey(name);
         if (key == null) {
@@ -67,6 +71,7 @@ public class Catalog {
         return currentDB;
     }
 
+    //Looks up a table in whatever DB is selected right now
     public TableFile getTable(String name) {
         if (currentDB == null) {
             throw new IllegalArgumentException("No database selected. Use USE <name> first.");
@@ -88,6 +93,7 @@ public class Catalog {
         currentDB.addTable(table);
     }
 
+    //DELETE with no WHERE — wipe the files and forget the table
     public void dropTable(String tableName) throws IOException {
         TableFile table = getTable(tableName);
         table.destroy();
@@ -98,6 +104,7 @@ public class Catalog {
         return new ArrayList<>(catalogOfDBs.values());
     }
 
+    //Writes which DBs/tables exist so the next run can open them again
     public void save() throws IOException {
         rootDirectory.mkdirs();
         try (BufferedWriter writer = new BufferedWriter(new FileWriter(catalogFile))) {
@@ -117,6 +124,7 @@ public class Catalog {
         }
     }
 
+    //Reads catalog.meta and reopens each table file that still exists on disk
     private void load() throws IOException {
         if (!catalogFile.exists()) {
             return;
@@ -159,6 +167,7 @@ public class Catalog {
         }
     }
 
+    //Case-insensitive lookup since the whole DBMS is case-insensitive
     private String findDbKey(String name) {
         if (name == null) {
             return null;

@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+//One database = a folder of table files + a map of table name -> TableFile.
+//Used to NPE because the map never got created, so I fixed that.
 public class Database {
 
     private String name;
@@ -17,6 +19,7 @@ public class Database {
     public Database(String name, File directory) {
         this.name = name;
         this.directory = directory;
+        //Gotta actually init the map or hasTable/getTable blow up
         this.tables = new LinkedHashMap<>();
         if (directory != null) {
             directory.mkdirs();
@@ -35,6 +38,7 @@ public class Database {
         this.name = name;
     }
 
+    //Where this DB's .txt / .bst files live
     public File getDirectory() {
         return directory;
     }
@@ -67,6 +71,7 @@ public class Database {
         return tables.values();
     }
 
+    //Names are case-insensitive so Student and student are the same table
     private String findTableKey(String tableName) {
         if (tableName == null) {
             return null;

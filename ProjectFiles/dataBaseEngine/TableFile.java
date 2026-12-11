@@ -16,6 +16,8 @@ import catalog.CreateTable;
 import catalog.Insertion;
 import catalog.Type;
 
+//One table on disk: header + fixed-size rows in a .txt file, and a .bst if there's a PK.
+//Built on Harrison's insert/read layout, plus update/delete/openExisting so the front end can run.
 public class TableFile {
     private final File tablePath;
     private final File bstPath;
@@ -32,6 +34,7 @@ public class TableFile {
         this(new File("."), table);
     }
 
+    //Brand new table — write the header and start an empty BST if needed
     public TableFile(File directory, CreateTable table) {
         this.tableName = table.name();
         this.attributes = new ArrayList<>(table.attrs());
@@ -48,6 +51,7 @@ public class TableFile {
         }
     }
 
+    //Reload a table that already exists under data/<db>/ (used on startup)
     public static TableFile openExisting(File directory, String tableName) throws IOException {
         File tablePath = new File(directory, tableName + ".txt");
         if (!tablePath.exists()) {
@@ -57,6 +61,7 @@ public class TableFile {
         return table;
     }
 
+    //Private load path — read the header, don't wipe the file
     private TableFile(File directory, String tableName, boolean loadExisting) throws IOException {
         this.tableName = tableName;
         this.tablePath = new File(directory, tableName + ".txt");
@@ -69,6 +74,7 @@ public class TableFile {
         this.currentOffset = tablePath.length();
         if (hasPrimaryKey) {
             this.bst = new BSTIndex(bstPath);
+            //If the .bst is empty but the table has rows, rebuild the index from a scan
             if (bst.inOrderOffsets().isEmpty() && currentOffset > headerOffset) {
                 rebuildBstFromScan();
             }
@@ -122,6 +128,7 @@ public class TableFile {
         return tablePath.exists() ? tablePath.length() : 0L;
     }
 
+    //Same number of names as columns, then rewrite the header so it sticks on disk
     public void rename(List<String> attributeNames) {
         if (attributeNames.size() != attributes.size()) {
             throw new IllegalArgumentException("RENAME requires exactly " + attributes.size() + " attribute names");
@@ -132,6 +139,7 @@ public class TableFile {
         rewriteHeaderPreservingData();
     }
 
+    //Pretty text for DESCRIBE
     public String describe() {
         StringBuilder builder = new StringBuilder();
         builder.append("Table ").append(tableName).append(" (").append(attributes.size()).append(" attributes)");
@@ -149,6 +157,7 @@ public class TableFile {
         return builder.toString().trim();
     }
 
+    //Appends a row. Returns false on bad arity/domain/null key/duplicate PK instead of throwing.
     public boolean insert(Insertion row) throws IOException {
         List<Object> tuple = coerceTuple(row.insert());
         if (tuple.size() != attributes.size()) {
@@ -182,6 +191,7 @@ public class TableFile {
         return true;
     }
 
+    //PK lookup: BST -> offset -> read that record
     public List<Object> read(Object key) {
         if (!hasPrimaryKey || bst == null) {
             return null;
@@ -197,6 +207,7 @@ public class TableFile {
         }
     }
 
+    //All active rows (BST in-order when there's a PK, otherwise just scan the file)
     public List<List<Object>> read() {
         try {
             List<List<Object>> rows = new ArrayList<>();
@@ -212,6 +223,7 @@ public class TableFile {
         }
     }
 
+    //Same as read() but keyed by attribute name so SelectExecutor is happy
     public List<Map<String, Object>> readRowsAsMaps() throws IOException {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (long offset : activeOffsets()) {
@@ -224,6 +236,7 @@ public class TableFile {
         return rows;
     }
 
+    //Helpers the command processor uses for UPDATE/DELETE without living inside this class
     public List<Long> listActiveOffsets() throws IOException {
         return activeOffsets();
     }
@@ -236,6 +249,7 @@ public class TableFile {
         return toMap(values);
     }
 
+    //Overwrite a row in place and keep the BST honest if the key changed
     public void replaceRow(long offset, List<Object> oldValues, List<Object> newValues) throws IOException {
         Object oldKey = hasPrimaryKey ? oldValues.get(primaryKeyIndex) : null;
         if (hasPrimaryKey) {
@@ -257,6 +271,7 @@ public class TableFile {
         }
     }
 
+    //Soft-delete: flip the active flag, and pull the key out of the BST
     public void deleteAt(long offset, List<Object> values) throws IOException {
         markDeleted(offset);
         if (hasPrimaryKey && values != null) {
@@ -285,6 +300,7 @@ public class TableFile {
         return coerced;
     }
 
+    //Nuke the data file and the BST file (full table drop)
     public void destroy() throws IOException {
         if (tablePath.exists() && !tablePath.delete()) {
             throw new IOException("Could not delete table file: " + tablePath.getPath());
@@ -294,6 +310,7 @@ public class TableFile {
         }
     }
 
+    //On save, make sure the .bst matches what's actually in the table file
     public void flushIndex() throws IOException {
         if (hasPrimaryKey) {
             rebuildBstFromScan();
@@ -309,6 +326,7 @@ public class TableFile {
         return header.toString().replace('\n', ' ').trim();
     }
 
+    //PK tables: walk the BST. No PK: just walk the file skipping deleted rows.
     private List<Long> activeOffsets() throws IOException {
         if (hasPrimaryKey && bst != null) {
             return bst.inOrderOffsets();
@@ -401,6 +419,7 @@ public class TableFile {
         return new Attribute(type, primary, name);
     }
 
+    //RENAME changes the header names — scoop up the rows, rewrite header, put them back
     private void rewriteHeaderPreservingData() {
         try {
             List<List<Object>> rows = scanAllActiveRows();
@@ -495,6 +514,7 @@ public class TableFile {
         return row;
     }
 
+    //Lexer/parser give Integer/Double/String — bend them into what the column type wants
     private List<Object> coerceTuple(List<Object> values) {
         List<Object> coerced = new ArrayList<>();
         for (int i = 0; i < values.size() && i < attributes.size(); i++) {
@@ -546,6 +566,7 @@ public class TableFile {
         }
     }
 
+    //Old version returned on the first attribute only — that was wrong if PK wasn't column 0
     private boolean detectPrimaryKey() {
         for (Attribute attribute : attributes) {
             if (attribute.isPrimarykey()) {

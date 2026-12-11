@@ -14,6 +14,7 @@ public class Attribute {
 		this.name =name;
 		
 	}
+	//What we write into the table file header. PRIMARY tag is so reload knows about the key.
 	public String toHeaderLine() {
 	    String line = " " + name + " " + type + " " + btyeAllocation();
 	    if (isPrimarykey) {

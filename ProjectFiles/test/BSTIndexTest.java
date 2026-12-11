@@ -13,6 +13,7 @@ import org.junit.Test;
 
 import dataBaseEngine.BSTIndex;
 
+//Quick check that insert/find/delete/in-order on the BST actually work
 public class BSTIndexTest {
 
 	private File file;

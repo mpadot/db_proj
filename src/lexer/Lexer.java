@@ -212,7 +212,7 @@ public class Lexer {
         return isLetter(value) || Character.isDigit(value);
     }
 
-    //Allows filenames such as project-test-data.txt after INPUT/OUTPUT
+    //INPUT wants filenames like project-test-data.txt, so I let -, ., /, \ ride along in words
     private boolean isIdentifierPart(char value) {
         return isLetterOrDigit(value) || value == '_' || value == '-' || value == '.' || value == '/'
                 || value == '\\';

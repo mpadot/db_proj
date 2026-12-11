@@ -2,6 +2,7 @@ package catalog;
 
 import java.util.List;
 
+//Backend-side OR — true if any child condition passes
 public class Or implements Condition {
 	private final List<Condition> children;
 

@@ -9,11 +9,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * On-disk BST index: each table with a primary key gets its own .bst file.
- * The tree is kept in memory for fast search and rewritten to disk after changes.
- */
+//BST that maps a primary key to the byte offset of that row in the table file.
+//I keep the tree in memory so searching is fast, then rewrite the .bst file whenever it changes.
 public class BSTIndex {
+    //Tiny type tags so I know how to read the key back off disk
     private static final byte KEY_INT = 1;
     private static final byte KEY_FLOAT = 2;
     private static final byte KEY_TEXT = 3;
@@ -33,6 +32,7 @@ public class BSTIndex {
     private final File file;
     private Node root;
 
+    //Opens (or creates) the .bst file and loads whatever was already saved
     public BSTIndex(File file) {
         this.file = file;
         this.root = null;
@@ -45,6 +45,7 @@ public class BSTIndex {
         }
     }
 
+    //Adds a key -> offset pair. Spec says keys have to be unique so duplicates error out.
     public synchronized void insert(Object key, long offset) throws IOException {
         Object normalized = normalizeKey(key);
         if (findNode(root, normalized) != null) {
@@ -54,6 +55,7 @@ public class BSTIndex {
         save();
     }
 
+    //Returns the file offset for this key, or null if it's not in the tree
     public synchronized Long find(Object key) {
         Node node = findNode(root, normalizeKey(key));
         return node == null ? null : Long.valueOf(node.offset);
@@ -68,6 +70,7 @@ public class BSTIndex {
         save();
     }
 
+    //Used if a row moves (we don't really move rows right now, but UPDATE might need it later)
     public synchronized void updateOffset(Object key, long newOffset) throws IOException {
         Node node = findNode(root, normalizeKey(key));
         if (node == null) {
@@ -77,6 +80,7 @@ public class BSTIndex {
         save();
     }
 
+    //Spec wants non-key searches on PK tables to walk the BST in order, so this gives those offsets
     public synchronized List<Long> inOrderOffsets() {
         List<Long> offsets = new ArrayList<>();
         inOrder(root, offsets);
@@ -105,6 +109,7 @@ public class BSTIndex {
         return node;
     }
 
+    //Normal BST delete: 0 kids, 1 kid, or swap with in-order successor when there are 2
     private Node deleteNode(Node node, Object key) {
         if (node == null) {
             return null;
@@ -156,6 +161,7 @@ public class BSTIndex {
         inOrder(node.right, offsets);
     }
 
+    //Dumps the whole tree to the .bst file (preorder with a 0 marker for null)
     private void save() throws IOException {
         File parent = file.getParentFile();
         if (parent != null) {
@@ -224,6 +230,7 @@ public class BSTIndex {
         }
     }
 
+    //Parser sometimes gives Double/Long even when the column is int/float, so clean that up
     static Object normalizeKey(Object key) {
         if (key instanceof Double) {
             double value = ((Double) key).doubleValue();
@@ -244,6 +251,7 @@ public class BSTIndex {
         return String.valueOf(key);
     }
 
+    //Numbers compare as doubles, text is case-insensitive (same idea as the rest of the project)
     static int compareKeys(Object left, Object right) {
         Object a = normalizeKey(left);
         Object b = normalizeKey(right);

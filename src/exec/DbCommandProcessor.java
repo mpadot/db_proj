@@ -25,7 +25,8 @@ import parser.commands.Select;
 import parser.commands.Update;
 import parser.commands.UseDatabase;
 
-//Bridges Miles's parsed commands to Harrison's storage / catalog / BST layer
+//This is the thing Main loads through ServiceLoader.
+//It takes my parsed Command objects and actually runs them against Harrison's storage stuff.
 public class DbCommandProcessor implements CommandProcessor {
     private final Catalog catalog;
     private final SelectExecutor selectExecutor;
@@ -43,6 +44,7 @@ public class DbCommandProcessor implements CommandProcessor {
         this.evaluator = new Evaluator();
     }
 
+    //Figures out which command we got and sends it to the right helper
     @Override
     public void execute(Command command, PrintStream output) {
         try {
@@ -70,10 +72,12 @@ public class DbCommandProcessor implements CommandProcessor {
                 output.println("Error: unsupported command type: " + command.getClass().getSimpleName());
             }
         } catch (RuntimeException | IOException exception) {
+            //Don't crash on a bad command, just print it and keep going
             output.println("Error: " + exception.getMessage());
         }
     }
 
+    //Called on EXIT so the next run can reload everything
     @Override
     public void save(PrintStream output) {
         try {
@@ -94,6 +98,7 @@ public class DbCommandProcessor implements CommandProcessor {
         output.println("Using database: " + command.name);
     }
 
+    //Turns my parser AttributeDefinitions into catalog Attributes Harrison's TableFile expects
     private void createTable(CreateTable command, PrintStream output) throws IOException {
         Database database = requireDatabase();
         if (command.attributes == null || command.attributes.isEmpty()) {
@@ -159,6 +164,7 @@ public class DbCommandProcessor implements CommandProcessor {
         output.println("1 row inserted into " + command.tableName);
     }
 
+    //Walks the table, checks WHERE with my Evaluator, then writes the new values back
     private void update(Update command, PrintStream output) throws IOException {
         TableFile table = catalog.getTable(command.tableName);
         int updated = 0;
@@ -186,6 +192,7 @@ public class DbCommandProcessor implements CommandProcessor {
         output.println(updated + " row(s) updated in " + command.tableName);
     }
 
+    //No WHERE means wipe the whole table (schema too), otherwise just kill matching rows
     private void delete(Delete command, PrintStream output) throws IOException {
         if (command.condition == null) {
             catalog.dropTable(command.tableName);
@@ -194,6 +201,7 @@ public class DbCommandProcessor implements CommandProcessor {
         }
         TableFile table = catalog.getTable(command.tableName);
         int deleted = 0;
+        //Copy the offset list first so deleting while looping doesn't get weird
         for (Long offset : new ArrayList<>(table.listActiveOffsets())) {
             List<Object> values = table.readRowAt(offset.longValue());
             if (values == null) {
@@ -209,11 +217,13 @@ public class DbCommandProcessor implements CommandProcessor {
         output.println(deleted + " row(s) deleted from " + command.tableName);
     }
 
+    //SELECT just reuses my SelectExecutor + Printer, backend only has to hand over rows
     private void select(Select command, PrintStream output) {
         SelectExecutor.Result result = selectExecutor.execute(command, this::rowsForTable);
         printer.print(result, output);
     }
 
+    //Runs the SELECT, builds a real table from the result, optional KEY becomes the PK/BST
     private void let(Let command, PrintStream output) throws IOException {
         Database database = requireDatabase();
         if (database.hasTable(command.tableName)) {
@@ -248,7 +258,7 @@ public class DbCommandProcessor implements CommandProcessor {
             if (table.insert(new Insertion(row))) {
                 inserted++;
             } else {
-                //Join results can repeat a KEY value; keep the first row for that key.
+                //Joins can spit out the same KEY twice so I just keep the first one
                 skipped++;
             }
         }
@@ -259,6 +269,7 @@ public class DbCommandProcessor implements CommandProcessor {
                 + ")");
     }
 
+    //SelectExecutor asks for rows by table name, so pull them from the current DB
     private List<Map<String, Object>> rowsForTable(String tableName) {
         try {
             return catalog.getTable(tableName).readRowsAsMaps();
@@ -276,6 +287,7 @@ public class DbCommandProcessor implements CommandProcessor {
         return database;
     }
 
+    //Parser gives me type names as strings, storage wants the Type enum
     private Type parseType(String dataType) {
         String normalized = dataType.trim().toUpperCase(Locale.ROOT);
         switch (normalized) {
@@ -294,6 +306,7 @@ public class DbCommandProcessor implements CommandProcessor {
         }
     }
 
+    //For LET I guess the column type from whatever values showed up in the SELECT
     private Type inferType(SelectExecutor.Result result, int columnIndex) {
         for (List<Object> row : result.rows) {
             Object value = row.get(columnIndex);

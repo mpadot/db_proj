@@ -12,6 +12,8 @@ import parser.commands.Command;
 import parser.commands.Exit;
 import parser.commands.Input;
 
+//Little helper so I can make file1.output without typing every command by hand.
+//It prints each statement then runs it, same idea as the interactive transcript.
 public class TranscriptRunner {
     public static void main(String[] args) throws Exception {
         Path input = Paths.get(args.length > 0 ? args[0] : "project-test-data.txt");
@@ -20,6 +22,7 @@ public class TranscriptRunner {
         PrintStream out = System.out;
         StringBuilder statement = new StringBuilder();
         boolean insideString = false;
+        //Same "collect until ; outside quotes" idea as Main
         for (int i = 0; i < text.length(); i++) {
             char current = text.charAt(i);
             statement.append(current);
