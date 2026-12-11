@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.junit.After;
 import org.junit.Before;
@@ -26,6 +27,7 @@ public class TableFileTest{
 	private List<Attribute>attri= new ArrayList<>();
 	private RandomAccessFile File;
 	private List<Object>insert= new ArrayList<>();
+	private List<Object>insert2= new ArrayList<>();
 	
 	@Before
 	public void setUp() {
@@ -41,7 +43,9 @@ public class TableFileTest{
 		insert.add(17);
 		insert.add("Madison");
 		insert.add((float)3.5);
-		
+		insert2.add(29);
+		insert2.add("Harrison");
+		insert2.add((float)4.5);
 	}
 	
 	
@@ -57,6 +61,15 @@ public class TableFileTest{
              
 	}
 	}
+	@Test
+	public void testRead() throws IOException {
+	    file.insert(new Insertion(insert));
+
+	     List<List<Object>> rows = file.read();
+      System.out.println(rows.toString());
+	    assertEquals(1, rows.size());
+	    assertEquals(List.of(17, "Madison", 3.5f), rows.get(0));
+	}
 	
 	@Test
 	public void testRecordSize() {
@@ -70,6 +83,13 @@ public class TableFileTest{
 		
 		try {
 			assertEquals(true,file.insert(new Insertion(insert)));
+			
+			assertTrue(file.insert(new Insertion(insert2)));
+			List<Object> fetched2 = file.read(29);
+		    assertNotNull(fetched2);
+		    assertEquals(29, fetched2.get(0));
+		    assertEquals("Harrison", fetched2.get(1));
+		    assertEquals((float) 4.5, (float) fetched2.get(2), 0.001f);
 			assertEquals(file.getFileLength(),file.getCurrentOffset());
 		} catch (IOException e) {
 			// TODO Auto-generated catch block
