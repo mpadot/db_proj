@@ -1,0 +1,117 @@
+﻿Database created: university
+Using database: university
+Table created: x
+Table created: student
+Nothing found
+Table student (1 attributes)
+  a TEXT
+Error: Table already exists: x
+Error: RENAME requires exactly 2 attribute names
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table student
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table student
+0 row(s) updated in student
+0 row(s) updated in student
+0 row(s) updated in student
+0 row(s) updated in student
+Table deleted (all tuples and schema): student
+Table deleted (all tuples and schema): x
+Error: Database does not exist: y
+Error: Expected DATABASE or TABLE after CREATE; found IDENTIFIER('student')
+Error: Expected an attribute name or aggregate in SELECT; found FROM('from')
+Error: Expected FROM after the selected columns; found SEMICOLON(';')
+Error: Expected an attribute name; found RIGHT_PAREN(')')
+Error: Expected an attribute type: INTEGER, FLOAT, or TEXT; found COMMA(',')
+Error: Expected a database name after USE; found SEMICOLON(';')
+Error: Expected '(' before the replacement names; found RIGHT_PAREN(')')
+Database created: db3
+Using database: db3
+Table created: st
+Table created: prof
+1 row inserted into st
+1 row inserted into st
+1 row inserted into st
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table st
+1 row inserted into st
+1 row inserted into st
+1 row inserted into st
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table st
+1 row inserted into prof
+1 row inserted into prof
+Table created from SELECT: st2 (2 row(s), 1 duplicate key row(s) skipped)
+#	name	gpa	ssn
+1	Abe	3.5	11
+2	C	3.0	33
+Nothing found
+Nothing found
+Nothing found
+#	name	gpa	ssn
+1	Abe	3.5	11
+2	C	3.0	33
+#	name	ssn
+1	C	33
+#	name	ssn
+1	Abe	11
+2	B	11
+3	B	33
+4	C	33
+#	name	ssn
+1	C	33
+Error: Table does not exist: student
+Error: Table does not exist: student
+Error: Table does not exist: student
+Table created: third
+1 row inserted into third
+1 row inserted into third
+#	name	ssn	x
+1	Abe	11	1
+1 row(s) deleted from st
+1 row(s) deleted from prof
+#	ssn
+1	11
+Nothing found
+Table prof (2 attributes)
+  pname TEXT
+  ssn INTEGER
+Table st (3 attributes)
+  id INTEGER PRIMARY KEY
+  name TEXT
+  gpa FLOAT
+
+Table prof (2 attributes)
+  pname TEXT
+  ssn INTEGER
+
+Table st2 (3 attributes)
+  name TEXT
+  gpa FLOAT
+  ssn INTEGER PRIMARY KEY
+
+Table third (1 attributes)
+  x INTEGER
+
+5 row(s) updated in st
+Error: Table does not exist: student
+0 row(s) updated in st
+0 row(s) updated in st
+#	name	gpa	id
+1	X	0.0	2
+2	X	0.0	3
+3	X	0.0	4
+4	X	0.0	5
+5	X	0.0	6
+Table renamed attributes: st
+#	y	z
+1	X	0.0
+2	X	0.0
+3	X	0.0
+4	X	0.0
+5	X	0.0
+Table st (3 attributes)
+  x INTEGER PRIMARY KEY
+  y TEXT
+  z FLOAT
+Error: Unknown attribute: gpa
+Error: Unknown attribute: id
+Error: Unknown attribute: id
+Error: Unknown attribute: id
+Database state saved.
