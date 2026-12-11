@@ -31,18 +31,18 @@ public class Lexer {
         while (position < input.length()) {
             char current = input.charAt(position);
 
-            //Whitespace separates parts of a command, so it is skipped
             if (Character.isWhitespace(current)) {
+                //Whitespace separates parts of a command, so it is skipped
                 position++;
-            //A word can be a keyword or an identifier, so read the whole word first
             } else if (isLetter(current)) {
+                //A word can be a keyword or an identifier, so read the whole word first
                 tokens.add(readWord());
-            //Numbers can be integers or decimals; a minus sign is included when followed by a digit
             } else if (Character.isDigit(current)
                     || (current == '-' && hasNextDigit())) {
+                //Numbers can be integers or decimals; a minus sign is included when followed by a digit
                 tokens.add(readNumber());
-            //A double quote starts a string value
             } else if (current == '"') {
+                //A double quote starts a string value
                 tokens.add(readString());
             } else {
                 //Anything else should be punctuation or an operator
@@ -212,10 +212,16 @@ public class Lexer {
         return isLetter(value) || Character.isDigit(value);
     }
 
-    //INPUT wants filenames like project-test-data.txt, so I let -, ., /, \ ride along in words
+    //INPUT filenames like project-test-data.txt need dashes/dots/path separators in the word
+    //92 is a backslash - wrote it as a number so the source file stays simpler
     private boolean isIdentifierPart(char value) {
-        return isLetterOrDigit(value) || value == '_' || value == '-' || value == '.' || value == '/'
-                || value == '\\';
+        if (isLetterOrDigit(value)) {
+            return true;
+        }
+        if (value == '_' || value == '-' || value == '.' || value == '/') {
+            return true;
+        }
+        return value == 92;
     }
 
     //Builds an error message that tells where the lexer stopped
