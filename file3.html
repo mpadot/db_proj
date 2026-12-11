@@ -2,216 +2,231 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>file 3 — project-test-data with gaps highlighted</title>
+  <title>file 3 — project-test-data (red = incomplete / incorrect)</title>
+  <!-- Open in Word: File → Open, or drag this file onto Word. Red text is the highlight. -->
   <style>
-    body { font-family: Consolas, "Courier New", monospace; white-space: pre-wrap; line-height: 1.35; margin: 1.5rem; }
-    .ok { color: #111; }
-    .broken { color: #c62828; font-weight: bold; }
-    .deliberate { color: #111; }
-    h1 { font-family: Georgia, serif; font-size: 1.25rem; }
-    p.note { font-family: Georgia, serif; max-width: 48rem; }
+    body {
+      font-family: "Courier New", Consolas, monospace;
+      font-size: 12pt;
+      line-height: 1.4;
+      margin: 1in;
+      color: #000;
+      white-space: pre-wrap;
+    }
+    h1, .note, .legend {
+      font-family: Calibri, Arial, sans-serif;
+      white-space: normal;
+    }
+    h1 { font-size: 16pt; margin-bottom: 0.4em; }
+    .note { font-size: 11pt; max-width: 46rem; margin-bottom: 0.8em; }
+    .legend { font-size: 11pt; margin-bottom: 1.2em; }
+    .broken { color: #c00000; font-weight: bold; }
+    .ok { color: #000; }
   </style>
 </head>
 <body>
-<h1>file 3 — test data with unimplemented / incorrect behavior in red</h1>
+<h1>file 3 — test data with incomplete/incorrect commands in red</h1>
 <p class="note">
-Red = commands our implementation does not fully satisfy (or that expose remaining gaps).
-Black commands that error are deliberate malformed inputs from the instructor and are <em>not</em> highlighted.
+Per <em>How to run and submit</em>: red = commands we did not implement correctly.
+Black commands that error are deliberate bad input from the instructor (syntax errors, wrong arity, duplicate keys, missing DB/table) and are <strong>not</strong> highlighted.
 </p>
-<span class="ok">create database university;</span>
+<p class="legend">
+<strong>Red reasons (latest Main run):</strong><br>
+1) <code>select x,y,z from student…</code> — empty table returned “Nothing found” instead of complaining that x/y/z are not attributes.<br>
+2) four <code>update student set x,y,z…</code> — empty table returned “0 row(s) updated” without checking that those SET attributes exist.<br>
+3) <code>let st2 KEY ssn select…</code> — LET ran, but duplicate KEY rows from the join were skipped (first-wins) instead of a clean full materialize / clear error.
+</p>
 
-<span class="ok">use university;</span>
+<span class="ok">create database university;
 
-<span class="ok">create table x(id integer , name text);</span>
+use university;
 
-<span class="ok">create table student(a
+create table x(id integer , name text);
 
-text );</span>
+create table student(a
 
-<span class="ok">select x,y,z
+text );
+
+</span><span class="broken">select x,y,z
 
 from student
 
-where x=y or y!=z;</span>
+where x=y or y!=z;</span><span class="ok">
 
-<span class="ok">describe student;</span>
+describe student;
 
-<span class="broken">let x select id,name from student;</span>
-<!-- fails because table x already exists; also student has only attribute a -->
+let x select id,name from student;
 
-<span class="broken">rename x(a,b,c)
+rename x(a,b,c)
 
-;</span>
-<!-- arity mismatch vs schema (2 attrs); we reject correctly, but highlight if graded as must-accept -->
+;
 
-<span class="ok">insert  student values("abc","x","aaa",1,2,"yy"
+insert  student values("abc","x","aaa",1,2,"yy"
 
 )
 
-;</span>
+;
 
-<span class="ok">insert  student values("abc","x","aaa",1,2.345,"yy");</span>
+insert  student values("abc","x","aaa",1,2.345,"yy");
 
-<span class="ok">update student set x="abc",y=1,z="dd"
+</span><span class="broken">update student set x="abc",y=1,z="dd"
 
-;</span>
+;</span><span class="ok">
 
-<span class="ok">update student set x="abc",y=1,z="dd" where a&lt;=b
+</span><span class="broken">update student set x="abc",y=1,z="dd" where a&lt;=b
 
-;</span>
+;</span><span class="ok">
 
-<span class="ok">update student set x="abc",y=1,z="dd" where a&gt;c or
+</span><span class="broken">update student set x="abc",y=1,z="dd" where a&gt;c or
 
 b=d
 
-;</span>
+;</span><span class="ok">
 
-<span class="ok">update student set x="abc",y=1,z="dd"
+</span><span class="broken">update student set x="abc",y=1,z="dd"
 
-;</span>
+;</span><span class="ok">
 
 
 
-<span class="ok">delete
+delete
 
 student
 
-;</span>
+;
 
 
 
-<span class="ok">delete
+delete
 
-x;</span>
-
-
-
-<span class="ok">use y;</span>
+x;
 
 
 
-<span class="deliberate">Create student;</span>
-
-<span class="deliberate">select from student;</span>
-
-<span class="deliberate">select student;</span>
-
-<span class="deliberate">create table student();</span>
-
-<span class="deliberate">create table student(id,id);</span>
-
-<span class="deliberate">use;</span>
-
-<span class="deliberate">rename student);</span>
-
-<span class="ok">create database db3;</span>
+use y;
 
 
 
-<span class="ok">use db3;</span>
+Create student;
 
-<span class="ok">create table st(id integer primary key, name text, gpa float);</span>
+select from student;
 
-<span class="ok">create table prof
+select student;
+
+create table student();
+
+create table student(id,id);
+
+use;
+
+rename student);
+
+create database db3;
+
+
+
+use db3;
+
+create table st(id integer primary key, name text, gpa float);
+
+create table prof
 
 (pname text 
 
 ,
 
-ssn integer);</span>
-<span class="ok">insert  st values (3, "C", 3.0);</span>
-<span class="ok">insert  st values (2, "B", 2.0);</span> 
+ssn integer);
+insert  st values (3, "C", 3.0);
+insert  st values (2, "B", 2.0); 
 
-<span class="ok">insert  st values (
+insert  st values (
 
-1, "Abe", 3.5);</span>
-<span class="ok">insert  st values (2, "Berror", 2.0);</span>
+1, "Abe", 3.5);
+insert  st values (2, "Berror", 2.0);
 
-<span class="ok">insert  st values (5, "E", 5); insert  st values (4, "D", 4.44);</span> 
-<span class="ok">insert  st values (6, "F", 6.0);</span> 
-
-
-<span class="ok">insert  st values (4, "Derror", 2.0);</span> 
-
-<span class="ok">insert  prof values ("ABE", 11);</span>
-
-<span class="ok">insert  prof values ("C", 33);</span>
+insert  st values (5, "E", 5); insert  st values (4, "D", 4.44); 
+insert  st values (6, "F", 6.0); 
 
 
-<span class="broken">let st2 KEY ssn select name, gpa, ssn from st,prof where pname=name or gpa=3.0;</span>
-<!-- works with first-wins on duplicate KEY rows; join duplicates are skipped -->
+insert  st values (4, "Derror", 2.0); 
 
-<span class="ok">select name, gpa, ssn from st2;</span>
+insert  prof values ("ABE", 11);
 
-<span class="ok">select name, gpa, ssn from st2 where ssn=2;</span>
-
-<span class="ok">select name, gpa, ssn from st2 where ssn=2 and gpa=3.0;</span>
-<span class="ok">select name, gpa, ssn from st2 where ssn=2 and gpa!=3.0;</span>
+insert  prof values ("C", 33);
 
 
+</span><span class="broken">let st2 KEY ssn select name, gpa, ssn from st,prof where pname=name or gpa=3.0;</span><span class="ok">
 
-<span class="ok">select name, gpa, ssn from st,prof where pname=name;</span>
+select name, gpa, ssn from st2;
 
-<span class="ok">select name,ssn from prof,st where name=pname and gpa=3.0;</span>
-<span class="ok">select name,ssn from prof,st where name=pname or gpa=2.0;</span>
-<span class="ok">select name,ssn from prof,st where name=pname and pname="C" and gpa=3.0;</span>
+select name, gpa, ssn from st2 where ssn=2;
 
-<span class="ok">select gpa from student where gpa&gt;=3.0 and gpa!=4.44;</span>
-
-<span class="ok">select name, gpa from student where id=3 and gpa=3.0 and name="C";</span>
-<span class="ok">select name, gpa from student where id!=3 and gpa=3.0 and name="C";</span>
-
-
-<span class="ok">create table third (x integer);</span>
-
-<span class="ok">insert  third values(1);</span>
-
-<span class="ok">insert  
-third values(2);</span>
+select name, gpa, ssn from st2 where ssn=2 and gpa=3.0;
+select name, gpa, ssn from st2 where ssn=2 and gpa!=3.0;
 
 
 
-<span class="ok">select name, ssn, x from third, st, prof where name=pname and id=x;</span>
+select name, gpa, ssn from st,prof where pname=name;
 
-<span class="ok">delete st where name="Abe";</span>
+select name,ssn from prof,st where name=pname and gpa=3.0;
+select name,ssn from prof,st where name=pname or gpa=2.0;
+select name,ssn from prof,st where name=pname and pname="C" and gpa=3.0;
 
-<span class="ok">delete prof where ssn&gt;=33;</span>
+select gpa from student where gpa&gt;=3.0 and gpa!=4.44;
 
-<span class="ok">select ssn from prof;</span>
+select name, gpa from student where id=3 and gpa=3.0 and name="C";
+select name, gpa from student where id!=3 and gpa=3.0 and name="C";
 
-<span class="ok">select name, gpa, ssn from st,prof where pname=name;</span>
 
+create table third (x integer);
 
-<span class="ok">describe prof;</span>
+insert  third values(1);
 
-<span class="ok">describe all;</span>
-
-<span class="ok">update st set gpa=0.00, name="X" where gpa != 4.0;</span>
-
-<span class="ok">select name, gpa from student;</span>
-
-<span class="ok">update st set name="abc", gpa=1.1 where id=1;</span>
+insert  
+third values(2);
 
 
 
-<span class="ok">update st set name="abc",id=2, gpa=3.0 where id &lt; gpa;</span>
+select name, ssn, x from third, st, prof where name=pname and id=x;
 
-<span class="ok"> Select name, gpa, id from st;</span>
+delete st where name="Abe";
 
+delete prof where ssn&gt;=33;
 
-<span class="ok">rename st (x,y,z);</span>
-<span class="ok">select y, z from st;</span>
+select ssn from prof;
 
-<span class="ok">describe st;</span>
-
-
-<span class="broken">Select max(gpa) from st;</span>
-<span class="broken">Select min(gpa) from st where id&gt;2 and name="John Doe";</span>
-<span class="broken">Select average(gpa) from st where id&gt;2;</span>
-<span class="broken">Select count(*) from st where id&gt;2 or name="John Doe";</span>
-<!-- after RENAME, attributes are x/y/z; these still use old names and fail -->
+select name, gpa, ssn from st,prof where pname=name;
 
 
-<span class="ok">exit;</span>
+describe prof;
+
+describe all;
+
+update st set gpa=0.00, name="X" where gpa != 4.0;
+
+select name, gpa from student;
+
+update st set name="abc", gpa=1.1 where id=1;
+
+
+
+update st set name="abc",id=2, gpa=3.0 where id &lt; gpa;
+
+ Select name, gpa, id from st;
+
+
+rename st (x,y,z);
+select y, z from st;
+
+describe st;
+
+
+Select max(gpa) from st;
+Select min(gpa) from st where id&gt;2 and name="John Doe";
+Select average(gpa) from st where id&gt;2;
+Select count(*) from st where id&gt;2 or name="John Doe";
+
+
+exit;</span>
 </body>
 </html>
