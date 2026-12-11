@@ -59,7 +59,7 @@ public class Lexer {
     private Token readWord() {
         int start = position;
         position++;
-        while (position < input.length() && isLetterOrDigit(input.charAt(position))) {
+        while (position < input.length() && isIdentifierPart(input.charAt(position))) {
             position++;
         }
 
@@ -210,6 +210,12 @@ public class Lexer {
     //The rest of an identifier can contain letters or digits
     private boolean isLetterOrDigit(char value) {
         return isLetter(value) || Character.isDigit(value);
+    }
+
+    //Allows filenames such as project-test-data.txt after INPUT/OUTPUT
+    private boolean isIdentifierPart(char value) {
+        return isLetterOrDigit(value) || value == '_' || value == '-' || value == '.' || value == '/'
+                || value == '\\';
     }
 
     //Builds an error message that tells where the lexer stopped

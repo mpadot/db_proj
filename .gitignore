@@ -1,1 +1,7 @@
 /bin/
+/out/
+/data/
+*.class
+TableName.txt
+test-index.bst
+run-input.txt

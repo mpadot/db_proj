@@ -1,0 +1,299 @@
+create database university;
+Database created: university
+
+use university;
+Using database: university
+
+create table x(id integer , name text);
+Table created: x
+
+create table student(a
+
+text );
+Table created: student
+
+select x,y,z
+
+from student
+
+where x=y or y!=z;
+Nothing found
+
+describe student;
+Table student (1 attributes)
+  a TEXT
+
+let x select id,name from student;
+Error: Table already exists: x
+
+rename x(a,b,c)
+
+;
+Error: RENAME requires exactly 2 attribute names
+
+insert  student values("abc","x","aaa",1,2,"yy"
+
+)
+
+;
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table student
+
+insert  student values("abc","x","aaa",1,2.345,"yy");
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table student
+
+update student set x="abc",y=1,z="dd"
+
+;
+0 row(s) updated in student
+
+update student set x="abc",y=1,z="dd" where a<=b
+
+;
+0 row(s) updated in student
+
+update student set x="abc",y=1,z="dd" where a>c or
+
+b=d
+
+;
+0 row(s) updated in student
+
+update student set x="abc",y=1,z="dd"
+
+;
+0 row(s) updated in student
+
+delete
+
+student
+
+;
+Table deleted (all tuples and schema): student
+
+delete
+
+x;
+Table deleted (all tuples and schema): x
+
+use y;
+Error: Database does not exist: y
+
+Create student;
+Error: Expected DATABASE or TABLE after CREATE; found IDENTIFIER('student')
+
+select from student;
+Error: Expected an attribute name or aggregate in SELECT; found FROM('from')
+
+select student;
+Error: Expected FROM after the selected columns; found SEMICOLON(';')
+
+create table student();
+Error: Expected an attribute name; found RIGHT_PAREN(')')
+
+create table student(id,id);
+Error: Expected an attribute type: INTEGER, FLOAT, or TEXT; found COMMA(',')
+
+use;
+Error: Expected a database name after USE; found SEMICOLON(';')
+
+rename student);
+Error: Expected '(' before the replacement names; found RIGHT_PAREN(')')
+
+create database db3;
+Database created: db3
+
+use db3;
+Using database: db3
+
+create table st(id integer primary key, name text, gpa float);
+Table created: st
+
+create table prof
+
+(pname text 
+
+,
+
+ssn integer);
+Table created: prof
+
+insert  st values (3, "C", 3.0);
+1 row inserted into st
+
+insert  st values (2, "B", 2.0);
+1 row inserted into st
+
+insert  st values (
+
+1, "Abe", 3.5);
+1 row inserted into st
+
+insert  st values (2, "Berror", 2.0);
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table st
+
+insert  st values (5, "E", 5);
+1 row inserted into st
+
+insert  st values (4, "D", 4.44);
+1 row inserted into st
+
+insert  st values (6, "F", 6.0);
+1 row inserted into st
+
+insert  st values (4, "Derror", 2.0);
+Error: INSERT rejected (arity, domain, null key, or duplicate key) for table st
+
+insert  prof values ("ABE", 11);
+1 row inserted into prof
+
+insert  prof values ("C", 33);
+1 row inserted into prof
+
+let st2 KEY ssn select name, gpa, ssn from st,prof where pname=name or gpa=3.0;
+Table created from SELECT: st2 (2 row(s), 1 duplicate key row(s) skipped)
+
+select name, gpa, ssn from st2;
+#	name	gpa	ssn
+1	Abe	3.5	11
+2	C	3.0	33
+
+select name, gpa, ssn from st2 where ssn=2;
+Nothing found
+
+select name, gpa, ssn from st2 where ssn=2 and gpa=3.0;
+Nothing found
+
+select name, gpa, ssn from st2 where ssn=2 and gpa!=3.0;
+Nothing found
+
+select name, gpa, ssn from st,prof where pname=name;
+#	name	gpa	ssn
+1	Abe	3.5	11
+2	C	3.0	33
+
+select name,ssn from prof,st where name=pname and gpa=3.0;
+#	name	ssn
+1	C	33
+
+select name,ssn from prof,st where name=pname or gpa=2.0;
+#	name	ssn
+1	Abe	11
+2	B	11
+3	B	33
+4	C	33
+
+select name,ssn from prof,st where name=pname and pname="C" and gpa=3.0;
+#	name	ssn
+1	C	33
+
+select gpa from student where gpa>=3.0 and gpa!=4.44;
+Error: Table does not exist: student
+
+select name, gpa from student where id=3 and gpa=3.0 and name="C";
+Error: Table does not exist: student
+
+select name, gpa from student where id!=3 and gpa=3.0 and name="C";
+Error: Table does not exist: student
+
+create table third (x integer);
+Table created: third
+
+insert  third values(1);
+1 row inserted into third
+
+insert  
+third values(2);
+1 row inserted into third
+
+select name, ssn, x from third, st, prof where name=pname and id=x;
+#	name	ssn	x
+1	Abe	11	1
+
+delete st where name="Abe";
+1 row(s) deleted from st
+
+delete prof where ssn>=33;
+1 row(s) deleted from prof
+
+select ssn from prof;
+#	ssn
+1	11
+
+select name, gpa, ssn from st,prof where pname=name;
+Nothing found
+
+describe prof;
+Table prof (2 attributes)
+  pname TEXT
+  ssn INTEGER
+
+describe all;
+Table st (3 attributes)
+  id INTEGER PRIMARY KEY
+  name TEXT
+  gpa FLOAT
+
+Table prof (2 attributes)
+  pname TEXT
+  ssn INTEGER
+
+Table st2 (3 attributes)
+  name TEXT
+  gpa FLOAT
+  ssn INTEGER PRIMARY KEY
+
+Table third (1 attributes)
+  x INTEGER
+
+
+update st set gpa=0.00, name="X" where gpa != 4.0;
+5 row(s) updated in st
+
+select name, gpa from student;
+Error: Table does not exist: student
+
+update st set name="abc", gpa=1.1 where id=1;
+0 row(s) updated in st
+
+update st set name="abc",id=2, gpa=3.0 where id < gpa;
+0 row(s) updated in st
+
+Select name, gpa, id from st;
+#	name	gpa	id
+1	X	0.0	2
+2	X	0.0	3
+3	X	0.0	4
+4	X	0.0	5
+5	X	0.0	6
+
+rename st (x,y,z);
+Table renamed attributes: st
+
+select y, z from st;
+#	y	z
+1	X	0.0
+2	X	0.0
+3	X	0.0
+4	X	0.0
+5	X	0.0
+
+describe st;
+Table st (3 attributes)
+  x INTEGER PRIMARY KEY
+  y TEXT
+  z FLOAT
+
+Select max(gpa) from st;
+Error: Unknown attribute: gpa
+
+Select min(gpa) from st where id>2 and name="John Doe";
+Error: Unknown attribute: id
+
+Select average(gpa) from st where id>2;
+Error: Unknown attribute: id
+
+Select count(*) from st where id>2 or name="John Doe";
+Error: Unknown attribute: id
+
+exit;
+Database state saved.

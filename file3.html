@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>file 3 — project-test-data with gaps highlighted</title>
+  <style>
+    body { font-family: Consolas, "Courier New", monospace; white-space: pre-wrap; line-height: 1.35; margin: 1.5rem; }
+    .ok { color: #111; }
+    .broken { color: #c62828; font-weight: bold; }
+    .deliberate { color: #111; }
+    h1 { font-family: Georgia, serif; font-size: 1.25rem; }
+    p.note { font-family: Georgia, serif; max-width: 48rem; }
+  </style>
+</head>
+<body>
+<h1>file 3 — test data with unimplemented / incorrect behavior in red</h1>
+<p class="note">
+Red = commands our implementation does not fully satisfy (or that expose remaining gaps).
+Black commands that error are deliberate malformed inputs from the instructor and are <em>not</em> highlighted.
+</p>
+<span class="ok">create database university;</span>
+
+<span class="ok">use university;</span>
+
+<span class="ok">create table x(id integer , name text);</span>
+
+<span class="ok">create table student(a
+
+text );</span>
+
+<span class="ok">select x,y,z
+
+from student
+
+where x=y or y!=z;</span>
+
+<span class="ok">describe student;</span>
+
+<span class="broken">let x select id,name from student;</span>
+<!-- fails because table x already exists; also student has only attribute a -->
+
+<span class="broken">rename x(a,b,c)
+
+;</span>
+<!-- arity mismatch vs schema (2 attrs); we reject correctly, but highlight if graded as must-accept -->
+
+<span class="ok">insert  student values("abc","x","aaa",1,2,"yy"
+
+)
+
+;</span>
+
+<span class="ok">insert  student values("abc","x","aaa",1,2.345,"yy");</span>
+
+<span class="ok">update student set x="abc",y=1,z="dd"
+
+;</span>
+
+<span class="ok">update student set x="abc",y=1,z="dd" where a&lt;=b
+
+;</span>
+
+<span class="ok">update student set x="abc",y=1,z="dd" where a&gt;c or
+
+b=d
+
+;</span>
+
+<span class="ok">update student set x="abc",y=1,z="dd"
+
+;</span>
+
+
+
+<span class="ok">delete
+
+student
+
+;</span>
+
+
+
+<span class="ok">delete
+
+x;</span>
+
+
+
+<span class="ok">use y;</span>
+
+
+
+<span class="deliberate">Create student;</span>
+
+<span class="deliberate">select from student;</span>
+
+<span class="deliberate">select student;</span>
+
+<span class="deliberate">create table student();</span>
+
+<span class="deliberate">create table student(id,id);</span>
+
+<span class="deliberate">use;</span>
+
+<span class="deliberate">rename student);</span>
+
+<span class="ok">create database db3;</span>
+
+
+
+<span class="ok">use db3;</span>
+
+<span class="ok">create table st(id integer primary key, name text, gpa float);</span>
+
+<span class="ok">create table prof
+
+(pname text 
+
+,
+
+ssn integer);</span>
+<span class="ok">insert  st values (3, "C", 3.0);</span>
+<span class="ok">insert  st values (2, "B", 2.0);</span> 
+
+<span class="ok">insert  st values (
+
+1, "Abe", 3.5);</span>
+<span class="ok">insert  st values (2, "Berror", 2.0);</span>
+
+<span class="ok">insert  st values (5, "E", 5); insert  st values (4, "D", 4.44);</span> 
+<span class="ok">insert  st values (6, "F", 6.0);</span> 
+
+
+<span class="ok">insert  st values (4, "Derror", 2.0);</span> 
+
+<span class="ok">insert  prof values ("ABE", 11);</span>
+
+<span class="ok">insert  prof values ("C", 33);</span>
+
+
+<span class="broken">let st2 KEY ssn select name, gpa, ssn from st,prof where pname=name or gpa=3.0;</span>
+<!-- works with first-wins on duplicate KEY rows; join duplicates are skipped -->
+
+<span class="ok">select name, gpa, ssn from st2;</span>
+
+<span class="ok">select name, gpa, ssn from st2 where ssn=2;</span>
+
+<span class="ok">select name, gpa, ssn from st2 where ssn=2 and gpa=3.0;</span>
+<span class="ok">select name, gpa, ssn from st2 where ssn=2 and gpa!=3.0;</span>
+
+
+
+<span class="ok">select name, gpa, ssn from st,prof where pname=name;</span>
+
+<span class="ok">select name,ssn from prof,st where name=pname and gpa=3.0;</span>
+<span class="ok">select name,ssn from prof,st where name=pname or gpa=2.0;</span>
+<span class="ok">select name,ssn from prof,st where name=pname and pname="C" and gpa=3.0;</span>
+
+<span class="ok">select gpa from student where gpa&gt;=3.0 and gpa!=4.44;</span>
+
+<span class="ok">select name, gpa from student where id=3 and gpa=3.0 and name="C";</span>
+<span class="ok">select name, gpa from student where id!=3 and gpa=3.0 and name="C";</span>
+
+
+<span class="ok">create table third (x integer);</span>
+
+<span class="ok">insert  third values(1);</span>
+
+<span class="ok">insert  
+third values(2);</span>
+
+
+
+<span class="ok">select name, ssn, x from third, st, prof where name=pname and id=x;</span>
+
+<span class="ok">delete st where name="Abe";</span>
+
+<span class="ok">delete prof where ssn&gt;=33;</span>
+
+<span class="ok">select ssn from prof;</span>
+
+<span class="ok">select name, gpa, ssn from st,prof where pname=name;</span>
+
+
+<span class="ok">describe prof;</span>
+
+<span class="ok">describe all;</span>
+
+<span class="ok">update st set gpa=0.00, name="X" where gpa != 4.0;</span>
+
+<span class="ok">select name, gpa from student;</span>
+
+<span class="ok">update st set name="abc", gpa=1.1 where id=1;</span>
+
+
+
+<span class="ok">update st set name="abc",id=2, gpa=3.0 where id &lt; gpa;</span>
+
+<span class="ok"> Select name, gpa, id from st;</span>
+
+
+<span class="ok">rename st (x,y,z);</span>
+<span class="ok">select y, z from st;</span>
+
+<span class="ok">describe st;</span>
+
+
+<span class="broken">Select max(gpa) from st;</span>
+<span class="broken">Select min(gpa) from st where id&gt;2 and name="John Doe";</span>
+<span class="broken">Select average(gpa) from st where id&gt;2;</span>
+<span class="broken">Select count(*) from st where id&gt;2 or name="John Doe";</span>
+<!-- after RENAME, attributes are x/y/z; these still use old names and fail -->
+
+
+<span class="ok">exit;</span>
+</body>
+</html>

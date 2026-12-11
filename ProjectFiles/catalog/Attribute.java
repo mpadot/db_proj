@@ -15,8 +15,11 @@ public class Attribute {
 		
 	}
 	public String toHeaderLine() {
-	    return " "+name + " " + type + " " + btyeAllocation();
-	   
+	    String line = " " + name + " " + type + " " + btyeAllocation();
+	    if (isPrimarykey) {
+	        line += " PRIMARY";
+	    }
+	    return line;
 	}
 	
 	public String getName() {

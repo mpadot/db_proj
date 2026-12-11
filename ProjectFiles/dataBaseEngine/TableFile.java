@@ -1,18 +1,15 @@
 package dataBaseEngine;
 
 import java.io.File;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.RandomAccessFile;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
-import java.util.TreeMap;
-import java.util.stream.Collectors;
 
 import catalog.Attribute;
 import catalog.CreateTable;
@@ -20,446 +17,562 @@ import catalog.Insertion;
 import catalog.Type;
 
 public class TableFile {
-	private String tableFile;
-	private String tableName;
-	private long recordOffset;
-	private List<Attribute> attributes;
-	private long bytesPerEnity;
-	private boolean hasPrimaryKey;
-	private int attributeSize;
-	private long headerOffset = 0;
-	private long currentOffset;
-	private Map<Object,Long>bst;
+    private final File tablePath;
+    private final File bstPath;
+    private String tableName;
+    private List<Attribute> attributes;
+    private long bytesPerEntity;
+    private boolean hasPrimaryKey;
+    private int primaryKeyIndex;
+    private long headerOffset;
+    private long currentOffset;
+    private BSTIndex bst;
 
-	public TableFile(CreateTable table) {
-		this.tableFile = table.name() + ".txt";
-		this.tableName = table.name();
-		this.attributes = table.attrs();
-		this.hasPrimaryKey = hasPrimaryKey();
-		this.bytesPerEnity = bytesPerEntity();
+    public TableFile(CreateTable table) {
+        this(new File("."), table);
+    }
 
-		setHeader();
-		this.currentOffset = headerOffset;
-	}
-	
-	
-	public List<Attribute> getAttributes() {
-		return attributes;
-	}
+    public TableFile(File directory, CreateTable table) {
+        this.tableName = table.name();
+        this.attributes = new ArrayList<>(table.attrs());
+        this.tablePath = new File(directory, tableName + ".txt");
+        this.bstPath = new File(directory, tableName + ".bst");
+        this.hasPrimaryKey = detectPrimaryKey();
+        this.primaryKeyIndex = findPrimaryKeyIndex();
+        this.bytesPerEntity = computeBytesPerEntity();
+        directory.mkdirs();
+        writeHeader();
+        this.currentOffset = headerOffset;
+        if (hasPrimaryKey) {
+            this.bst = new BSTIndex(bstPath);
+        }
+    }
 
+    public static TableFile openExisting(File directory, String tableName) throws IOException {
+        File tablePath = new File(directory, tableName + ".txt");
+        if (!tablePath.exists()) {
+            throw new IOException("Missing table file: " + tablePath.getPath());
+        }
+        TableFile table = new TableFile(directory, tableName, true);
+        return table;
+    }
 
-	public void setAttributes(List<Attribute> attributes) {
-		this.attributes = attributes;
-	}
+    private TableFile(File directory, String tableName, boolean loadExisting) throws IOException {
+        this.tableName = tableName;
+        this.tablePath = new File(directory, tableName + ".txt");
+        this.bstPath = new File(directory, tableName + ".bst");
+        this.attributes = new ArrayList<>();
+        readHeader();
+        this.hasPrimaryKey = detectPrimaryKey();
+        this.primaryKeyIndex = findPrimaryKeyIndex();
+        this.bytesPerEntity = computeBytesPerEntity();
+        this.currentOffset = tablePath.length();
+        if (hasPrimaryKey) {
+            this.bst = new BSTIndex(bstPath);
+            if (bst.inOrderOffsets().isEmpty() && currentOffset > headerOffset) {
+                rebuildBstFromScan();
+            }
+        }
+    }
 
+    public String getTableName() {
+        return tableName;
+    }
 
-	public long getFileLength() {
-	    File f = new File(tableFile);
-	    System.out.println(f.length());
-	    return f.exists() ? f.length() : 0L;
-	}
-	public void setHeader() {
-		try (RandomAccessFile file = new RandomAccessFile(tableFile, "rw")) {
-			file.writeInt(tableSize());
+    public List<Attribute> getAttributes() {
+        return attributes;
+    }
 
-			for (Attribute attr : attributes) {
-				file.writeBytes(attr.toHeaderLine() + '\n');
-				
-			}
+    public void setAttributes(List<Attribute> attributes) {
+        this.attributes = attributes;
+        this.hasPrimaryKey = detectPrimaryKey();
+        this.primaryKeyIndex = findPrimaryKeyIndex();
+        this.bytesPerEntity = computeBytesPerEntity();
+    }
 
-			headerOffset = file.getFilePointer();
-		} catch (IOException e) {
-			e.printStackTrace();
-		}
-	}
-	
-	public void rename(List<String> attributeNames) {
-		if (attributeNames.size() != attributes.size()) {
-			return;
-		}
-		
-		for (int x = 0; x < attributeNames.size(); x++) {
-			Attribute attribute = attributes.get(x);
-			String attributeName = attributeNames.get(x);
-			
-			attribute.setName(attributeName);
-		}
-		
-	}
+    public boolean PrimaryKey() {
+        return hasPrimaryKey;
+    }
 
-	public String headerLine() throws IOException {
-		try (RandomAccessFile file = new RandomAccessFile(tableFile, "r")) {
-			file.seek(0);
+    public int getPrimaryKeyIndex() {
+        return primaryKeyIndex;
+    }
 
-			StringBuilder header = new StringBuilder();
-			System.out.println(headerOffset);
+    public BSTIndex getBst() {
+        return bst;
+    }
 
-			header.append(file.readInt());
-			for (Attribute attr : attributes) {
-				header.append(file.readLine());
-			}
+    public File getTablePath() {
+        return tablePath;
+    }
 
-			return header.toString();
-		}
-	}
+    public long getHeaderOffset() {
+        return headerOffset;
+    }
 
-	public String FileRead() throws IOException {
-		try (RandomAccessFile file = new RandomAccessFile(tableFile, "r")) {
-			file.seek(0);
+    public long getCurrentOffset() {
+        return currentOffset;
+    }
 
-			StringBuilder header = new StringBuilder();
-			header.append(file.readInt());
-			for (Attribute attr : attributes) {
-				header.append(file.readLine());
-			}
+    public long getRecordOffset() {
+        return bytesPerEntity;
+    }
 
-			return header.toString();
-		}
-	}
+    public long getFileLength() {
+        return tablePath.exists() ? tablePath.length() : 0L;
+    }
 
-	public int tableSize() {
-		return attributes.size();
-	}
+    public void rename(List<String> attributeNames) {
+        if (attributeNames.size() != attributes.size()) {
+            throw new IllegalArgumentException("RENAME requires exactly " + attributes.size() + " attribute names");
+        }
+        for (int i = 0; i < attributeNames.size(); i++) {
+            attributes.get(i).setName(attributeNames.get(i));
+        }
+        rewriteHeaderPreservingData();
+    }
 
-	public boolean PrimaryKey() {
-		return hasPrimaryKey;
-	}
+    public String describe() {
+        StringBuilder builder = new StringBuilder();
+        builder.append("Table ").append(tableName).append(" (").append(attributes.size()).append(" attributes)");
+        builder.append(System.lineSeparator());
+        for (Attribute attribute : attributes) {
+            builder.append("  ")
+                    .append(attribute.getName())
+                    .append(" ")
+                    .append(attribute.getType().name().toUpperCase(Locale.ROOT));
+            if (attribute.isPrimarykey()) {
+                builder.append(" PRIMARY KEY");
+            }
+            builder.append(System.lineSeparator());
+        }
+        return builder.toString().trim();
+    }
 
-	// I wrote this method expecting the first attribute to decide if the table has a primary key or not
-	public void setPrimaryKey(boolean hasPrimaryKey) {
-		this.hasPrimaryKey = hasPrimaryKey;
-	}
+    public boolean insert(Insertion row) throws IOException {
+        List<Object> tuple = coerceTuple(row.insert());
+        if (tuple.size() != attributes.size()) {
+            return false;
+        }
+        for (int i = 0; i < tuple.size(); i++) {
+            if (!compatibleType(attributes.get(i).getType(), tuple.get(i))) {
+                return false;
+            }
+        }
+        if (hasPrimaryKey) {
+            Object key = tuple.get(primaryKeyIndex);
+            if (key == null) {
+                return false;
+            }
+            if (bst.contains(key)) {
+                return false;
+            }
+        }
 
-	private boolean hasPrimaryKey() {
-		for (Attribute attr : attributes) {
-			return attr.isPrimarykey();
-		}
-		return false;
-	}
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "rw")) {
+            file.seek(currentOffset);
+            long recordOffset = currentOffset;
+            file.writeBoolean(true);
+            writeValues(file, tuple);
+            currentOffset = file.getFilePointer();
+            if (hasPrimaryKey) {
+                bst.insert(tuple.get(primaryKeyIndex), recordOffset);
+            }
+        }
+        return true;
+    }
 
-	private long byteForHeader() {
-		return headerOffset;
-	}
+    public List<Object> read(Object key) {
+        if (!hasPrimaryKey || bst == null) {
+            return null;
+        }
+        Long offset = bst.find(key);
+        if (offset == null) {
+            return null;
+        }
+        try {
+            return readAtOffset(offset.longValue());
+        } catch (IOException exception) {
+            return null;
+        }
+    }
 
-	// Expected to return the accumulation of all attributes plus 1 byte for the active/deleted flag
-	private long bytesPerEntity() {
-		long totalBytes = 0;
+    public List<List<Object>> read() {
+        try {
+            List<List<Object>> rows = new ArrayList<>();
+            for (long offset : activeOffsets()) {
+                List<Object> row = readAtOffset(offset);
+                if (row != null) {
+                    rows.add(row);
+                }
+            }
+            return rows;
+        } catch (IOException exception) {
+            return null;
+        }
+    }
 
-		for (Attribute attr : attributes) {
-			totalBytes += attr.btyeAllocation();
-		}
+    public List<Map<String, Object>> readRowsAsMaps() throws IOException {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (long offset : activeOffsets()) {
+            List<Object> values = readAtOffset(offset);
+            if (values == null) {
+                continue;
+            }
+            rows.add(toMap(values));
+        }
+        return rows;
+    }
 
-		return totalBytes + 1;
-	}
+    public List<Long> listActiveOffsets() throws IOException {
+        return activeOffsets();
+    }
 
-	public String getTableFile() {
-		return tableFile;
-	}
+    public List<Object> readRowAt(long offset) throws IOException {
+        return readAtOffset(offset);
+    }
 
-	public long getRecordOffset() {
-		return bytesPerEntity();
-	}
+    public Map<String, Object> rowMap(List<Object> values) {
+        return toMap(values);
+    }
 
-	public boolean insert(Insertion row) throws IOException {
-		List<Object> tuple = row.insert();
+    public void replaceRow(long offset, List<Object> oldValues, List<Object> newValues) throws IOException {
+        Object oldKey = hasPrimaryKey ? oldValues.get(primaryKeyIndex) : null;
+        if (hasPrimaryKey) {
+            Object newKey = newValues.get(primaryKeyIndex);
+            if (newKey == null) {
+                throw new IllegalArgumentException("Primary key cannot be null");
+            }
+            if (!keysEqual(oldKey, newKey) && bst.contains(newKey)) {
+                throw new IllegalArgumentException("Duplicate primary key: " + newKey);
+            }
+        }
+        writeAtOffset(offset, newValues);
+        if (hasPrimaryKey) {
+            Object newKey = newValues.get(primaryKeyIndex);
+            if (!keysEqual(oldKey, newKey)) {
+                bst.delete(oldKey);
+                bst.insert(newKey, offset);
+            }
+        }
+    }
 
-		if (tuple.size() != attributes.size()) {
-			return false;
-		}
-		
-		for (int x = 0; x < tuple.size(); x++) {
-			String insertTuple = tuple.get(x).getClass().getSimpleName();
-			Type type = attributes.get(x).getType();
-			if (!sameType(type, insertTuple)) {
-				return false;
-			}
-		}
+    public void deleteAt(long offset, List<Object> values) throws IOException {
+        markDeleted(offset);
+        if (hasPrimaryKey && values != null) {
+            bst.delete(values.get(primaryKeyIndex));
+        }
+    }
 
-		for (Object item : tuple) {
-			System.out.println(item);
-		}
+    public int findAttributeIndex(String name) {
+        for (int i = 0; i < attributes.size(); i++) {
+            if (attributes.get(i).getName().equalsIgnoreCase(name)) {
+                return i;
+            }
+        }
+        return -1;
+    }
 
-		try (RandomAccessFile file = new RandomAccessFile(tableFile, "rw")) {
-			file.seek(currentOffset);
-			if (this.hasPrimaryKey()) {
-				if (bst == null) {
-			        bst = new TreeMap<>();
-			    }
-			    if (bst.containsKey(tuple.get(0))) {
-			        return false;
-			    }
-				bst.put(tuple.get(0), currentOffset);
-			}
-			
-			file.writeBoolean(true); // 1-byte active flag (matches the +1 in bytesPerEntity)
+    public Object coerceAttributeValue(String attributeName, Object value) {
+        int index = findAttributeIndex(attributeName);
+        if (index < 0) {
+            throw new IllegalArgumentException("Unknown attribute: " + attributeName);
+        }
+        Object coerced = coerceValue(attributes.get(index).getType(), value);
+        if (!compatibleType(attributes.get(index).getType(), coerced)) {
+            throw new IllegalArgumentException("Domain error for attribute: " + attributeName);
+        }
+        return coerced;
+    }
 
-			for (int x = 0; x < tuple.size(); x++) {
-				System.out.println(tuple.get(x));
-				switch (tuple.get(x)) {
-					case String s -> {
-						byte[] stringAttribute = Arrays.copyOf(s.getBytes(StandardCharsets.UTF_8), 100);
-						file.write(stringAttribute);
-					}
-					case Integer i -> file.writeInt(i);
-					case Number n  -> file.writeFloat(n.floatValue());
-					default        -> throw new IllegalStateException("Unexpected value: " + tuple.get(x));
-				}
-			}
+    public void destroy() throws IOException {
+        if (tablePath.exists() && !tablePath.delete()) {
+            throw new IOException("Could not delete table file: " + tablePath.getPath());
+        }
+        if (bstPath.exists() && !bstPath.delete()) {
+            throw new IOException("Could not delete BST file: " + bstPath.getPath());
+        }
+    }
 
-			currentOffset = file.getFilePointer();
-		}
+    public void flushIndex() throws IOException {
+        if (hasPrimaryKey) {
+            rebuildBstFromScan();
+        }
+    }
 
-		return true;
-	}
+    public String headerLine() throws IOException {
+        StringBuilder header = new StringBuilder();
+        header.append(attributes.size());
+        for (Attribute attr : attributes) {
+            header.append(attr.toHeaderLine());
+        }
+        return header.toString().replace('\n', ' ').trim();
+    }
 
-	public long getHeaderOffset() {
-		return headerOffset;
-	}
+    private List<Long> activeOffsets() throws IOException {
+        if (hasPrimaryKey && bst != null) {
+            return bst.inOrderOffsets();
+        }
+        List<Long> offsets = new ArrayList<>();
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "r")) {
+            long position = headerOffset;
+            while (position + bytesPerEntity <= file.length()) {
+                file.seek(position);
+                boolean active = file.readBoolean();
+                if (active) {
+                    offsets.add(Long.valueOf(position));
+                }
+                position += bytesPerEntity;
+            }
+        }
+        return offsets;
+    }
 
-	public void setHeaderOffset(long headerOffset) {
-		this.headerOffset = headerOffset;
-	}
+    private List<Object> readAtOffset(long offset) throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "r")) {
+            if (offset < headerOffset || offset >= file.length()) {
+                return null;
+            }
+            file.seek(offset);
+            boolean active = file.readBoolean();
+            if (!active) {
+                return null;
+            }
+            return readValues(file);
+        }
+    }
 
-	public long getCurrentOffset() {
-		System.out.println(currentOffset);
-		return currentOffset;
-	}
+    private void writeAtOffset(long offset, List<Object> values) throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "rw")) {
+            file.seek(offset);
+            file.writeBoolean(true);
+            writeValues(file, values);
+        }
+    }
 
-	public void setCurrentOffset(long currentOffset) {
-		this.currentOffset = currentOffset;
-	}
+    private void markDeleted(long offset) throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "rw")) {
+            file.seek(offset);
+            file.writeBoolean(false);
+        }
+    }
 
-	public void setRecordOffset(long recordOffset) {
-		this.recordOffset = recordOffset;
-	}
+    private void writeHeader() {
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "rw")) {
+            file.setLength(0);
+            file.writeInt(attributes.size());
+            for (Attribute attr : attributes) {
+                file.writeBytes(attr.toHeaderLine() + '\n');
+            }
+            headerOffset = file.getFilePointer();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not write table header", exception);
+        }
+    }
 
-	// Helper method to see if a record attribute is the same type
-	private boolean sameType(Type type, String typename) {
-		switch (type.name()) {
-			case "Integer" -> {
-				if (!typename.equals("Integer")) return false;
-			}
-			case "Text" -> {
-				if (!typename.equals("String")) return false;
-			}
-			case "Float" -> {
-				if (!typename.equals("Float") && !typename.equals("Double")) return false;
-			}
-			default -> {
-				return false;
-			}
-		}
-		return true;
-	}
-   /**
-    * 
-    * 
-    * @param this method takes in a primary key 
-    * @return This method returns a list of tuples. This method return 1 tuple since its a key. This method returns null if the BTS doesn't have this key 
-    
-    */
-	public List<Object> read(Object key)  {
-		
-		try (RandomAccessFile file = new RandomAccessFile(tableFile, "rw")) {
-			if(bst==null||!bst.containsKey(key)) {
-				return null;
-			}
-			
-			long offset = bst.get(key);
-			
-			if (offset < headerOffset || offset >= file.length()) {
-	            return null;
-	        }
-			file.seek(offset);
-			long endOfRecord = file.getFilePointer()+ bytesPerEntity();
-			List<Object>list = new ArrayList<>();
-			
-			while(file.getFilePointer()<endOfRecord) {
-				
-				
-				  boolean exist = file.readBoolean();	
-				  if(!exist) {
-					  return null;
-				  }
-			
-			
-			for (Attribute attr : attributes) {
-				
-				Type columnType = attr.getType();
-				switch (columnType) {
-				case Text -> {
-					
-					byte[] buffer = new byte[100];
-					file.readFully(buffer); // Reads all 100 bytes so the file pointer stays aligned
+    private void readHeader() throws IOException {
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "r")) {
+            int count = file.readInt();
+            attributes.clear();
+            for (int i = 0; i < count; i++) {
+                String line = file.readLine();
+                if (line == null) {
+                    throw new IOException("Truncated table header");
+                }
+                attributes.add(parseHeaderAttribute(line.trim()));
+            }
+            headerOffset = file.getFilePointer();
+        }
+    }
 
-					int length = 0;
-					while (length < buffer.length && buffer[length] != 0) {
-					    length++;
-					}
+    private Attribute parseHeaderAttribute(String line) {
+        // format: " name Type size" optionally with PRIMARY at end of original; we store name type size
+        String[] parts = line.trim().split("\\s+");
+        if (parts.length < 3) {
+            throw new IllegalStateException("Invalid header attribute line: " + line);
+        }
+        String name = parts[0];
+        Type type = Type.valueOf(parts[1]);
+        boolean primary = parts.length >= 4 && parts[3].equalsIgnoreCase("PRIMARY");
+        // Also encode PK by checking a trailing marker written in toHeaderLine if present
+        if (line.toUpperCase(Locale.ROOT).contains(" PRIMARY")) {
+            primary = true;
+        }
+        return new Attribute(type, primary, name);
+    }
 
-					String value = new String(buffer, 0, length, StandardCharsets.UTF_8);
-					list.add(value);
-					
-				}
-				case Integer -> {
-					
-					Integer attrInt = file.readInt();
-					list.add(attrInt);
-					
-					
-				}
-				case Float -> {
-					
-					Float attrifloat = file.readFloat();
-					list.add(attrifloat);
-					
-					
-				}
-				default        -> throw new IllegalStateException("Unexpected value: ");
-			}
-			}
+    private void rewriteHeaderPreservingData() {
+        try {
+            List<List<Object>> rows = scanAllActiveRows();
+            writeHeader();
+            currentOffset = headerOffset;
+            if (hasPrimaryKey) {
+                if (bstPath.exists()) {
+                    bstPath.delete();
+                }
+                bst = new BSTIndex(bstPath);
+            }
+            for (List<Object> row : rows) {
+                insert(new Insertion(row));
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not rewrite table header", exception);
+        }
+    }
 
-			
-			
-			
-			
-			}
-			 return list;
-		  
-			
-		} catch (FileNotFoundException e) {
-			// TODO Auto-generated catch block
-			
-		} catch (IOException e) {
-			
-			
-		} 
-		
-		// Just until I figure this out
-		return null;
-	}
-	/**
-	    * 
-	    * 
-	    * @param This function is called when there is no primary key and we are reading the tuples in order 
-	    * @return This function returns a List of tuples which is implemented as a 2d array since a tuple is a list here
-	    */
-	public List<List<Object>> read() {
-    try (RandomAccessFile file = new RandomAccessFile(tableFile, "rw")) {
-			List<List<Object>> list_of_Tuples  = new ArrayList<>();
-			
-			if(headerOffset==file.length()) { 
-				return null;
-					
-			}
-			file.seek(headerOffset);
-			
-			while(file.getFilePointer()<currentOffset) {
-				List<Object>list = new ArrayList<>();
-			long offset = file.getFilePointer(); 	
-			boolean exist = file.readBoolean();
-			if(!exist) {
-				file.seek(file.getFilePointer()+getRecordOffset()-1);
-				//because I read the boolean 
-				continue;
-			}
-			for (Attribute attr : attributes) {
-				
-				Type columnType = attr.getType();
-				switch (columnType) {
-				case Text -> {
-					
-					byte[] buffer = new byte[100];
-					file.readFully(buffer); // Reads all 100 bytes so the file pointer stays aligned
+    private List<List<Object>> scanAllActiveRows() throws IOException {
+        List<List<Object>> rows = new ArrayList<>();
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "r")) {
+            long position = headerOffset;
+            while (position + bytesPerEntity <= file.length()) {
+                file.seek(position);
+                boolean active = file.readBoolean();
+                if (active) {
+                    rows.add(readValues(file));
+                }
+                position += bytesPerEntity;
+            }
+        }
+        return rows;
+    }
 
-					int length = 0;
-					while (length < buffer.length && buffer[length] != 0) {
-					    length++;
-					}
+    private void rebuildBstFromScan() throws IOException {
+        bst.clear();
+        try (RandomAccessFile file = new RandomAccessFile(tablePath, "r")) {
+            long position = headerOffset;
+            while (position + bytesPerEntity <= file.length()) {
+                file.seek(position);
+                boolean active = file.readBoolean();
+                if (active) {
+                    List<Object> values = readValues(file);
+                    bst.insert(values.get(primaryKeyIndex), position);
+                }
+                position += bytesPerEntity;
+            }
+        }
+    }
 
-					String value = new String(buffer, 0, length, StandardCharsets.UTF_8);
-					list.add(value);
-					
-				}
-				case Integer -> {
-					
-					Integer attrInt = file.readInt();
-					list.add(attrInt);
-					
-					
-				}
-				case Float -> {
-					
-					Float attrifloat = file.readFloat();
-					list.add(attrifloat);
-					
-					
-				}
-				default        -> throw new IllegalStateException("Unexpected value: ");
-			}
-			}
+    private void writeValues(RandomAccessFile file, List<Object> tuple) throws IOException {
+        for (int i = 0; i < tuple.size(); i++) {
+            Object value = tuple.get(i);
+            switch (attributes.get(i).getType()) {
+                case Text -> {
+                    String text = value == null ? "" : String.valueOf(value);
+                    byte[] bytes = Arrays.copyOf(text.getBytes(StandardCharsets.UTF_8), 100);
+                    file.write(bytes);
+                }
+                case Integer -> file.writeInt(((Number) value).intValue());
+                case Float -> file.writeFloat(((Number) value).floatValue());
+            }
+        }
+    }
 
-			
-			list_of_Tuples.add(list);
-			
-			
-			}
-			 return list_of_Tuples;
-			
-		} catch (FileNotFoundException e) {
-			// TODO Auto-generated catch block
-			
-		} catch (IOException e) {
-			
-			
-		}
-	return null; 
-       
-    
-		}
-	
-	public Map<String, Object> cleanUpObject(Map<String, Object> data) {
-		Set<String> attributeNames = data.keySet();
-        Set<String> actualAttributeNames = this.attributes.stream().map(a -> a.getName()).collect(Collectors.toSet());
-        
-        attributeNames.retainAll(actualAttributeNames);
-        
-        return data.entrySet()
-        		.stream()
-        		.filter(a -> attributeNames.contains(a.getKey()))
-        		.collect(Collectors.toMap(x-> x.getKey(), x -> x.getValue()));
-	}
-	
-	/**
-	 * 
-	 * @param The string represents the attribute name and the Object represents the literal value 
-	 */
+    private List<Object> readValues(RandomAccessFile file) throws IOException {
+        List<Object> values = new ArrayList<>();
+        for (Attribute attribute : attributes) {
+            switch (attribute.getType()) {
+                case Text -> {
+                    byte[] buffer = new byte[100];
+                    file.readFully(buffer);
+                    int length = 0;
+                    while (length < buffer.length && buffer[length] != 0) {
+                        length++;
+                    }
+                    values.add(new String(buffer, 0, length, StandardCharsets.UTF_8));
+                }
+                case Integer -> values.add(Integer.valueOf(file.readInt()));
+                case Float -> values.add(Float.valueOf(file.readFloat()));
+            }
+        }
+        return values;
+    }
 
-	void update(Map<String, Object> attributes, Map<String, Object> filterMap) {
-		
-		if (attributes==null) {
-			return;
-		}
-		
-		attributes = cleanUpObject(attributes);
-		filterMap = cleanUpObject(filterMap);
-		
-		
-        List<List<Object>> tuples = read();
-		
-		List<List<Object>> modifiedTuples = tuples.stream()
-				.filter(x -> true)
-				.map(x -> x)
-				.collect(Collectors.toList());
-		
-	
-		// save
-		
-	
-		
-	}
+    private Map<String, Object> toMap(List<Object> values) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        for (int i = 0; i < attributes.size(); i++) {
+            row.put(attributes.get(i).getName(), values.get(i));
+        }
+        return row;
+    }
 
-	void delete(long offset) {
+    private List<Object> coerceTuple(List<Object> values) {
+        List<Object> coerced = new ArrayList<>();
+        for (int i = 0; i < values.size() && i < attributes.size(); i++) {
+            coerced.add(coerceValue(attributes.get(i).getType(), values.get(i)));
+        }
+        if (values.size() > attributes.size()) {
+            for (int i = attributes.size(); i < values.size(); i++) {
+                coerced.add(values.get(i));
+            }
+        }
+        return coerced;
+    }
 
-	}
+    private Object coerceValue(Type type, Object value) {
+        if (value == null) {
+            return null;
+        }
+        switch (type) {
+            case Integer:
+                if (value instanceof Number) {
+                    return Integer.valueOf(((Number) value).intValue());
+                }
+                return value;
+            case Float:
+                if (value instanceof Number) {
+                    return Float.valueOf(((Number) value).floatValue());
+                }
+                return value;
+            case Text:
+                return String.valueOf(value);
+            default:
+                return value;
+        }
+    }
+
+    private boolean compatibleType(Type type, Object value) {
+        if (value == null) {
+            return false;
+        }
+        switch (type) {
+            case Integer:
+                return value instanceof Integer;
+            case Float:
+                return value instanceof Float || value instanceof Double || value instanceof Integer;
+            case Text:
+                return value instanceof CharSequence;
+            default:
+                return false;
+        }
+    }
+
+    private boolean detectPrimaryKey() {
+        for (Attribute attribute : attributes) {
+            if (attribute.isPrimarykey()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int findPrimaryKeyIndex() {
+        for (int i = 0; i < attributes.size(); i++) {
+            if (attributes.get(i).isPrimarykey()) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    private boolean keysEqual(Object left, Object right) {
+        return BSTIndex.compareKeys(left, right) == 0;
+    }
+
+    private long computeBytesPerEntity() {
+        long total = 1;
+        for (Attribute attribute : attributes) {
+            total += attribute.btyeAllocation();
+        }
+        return total;
+    }
 }
